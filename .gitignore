@@ -1,0 +1,11 @@
+Set-Content .gitignore "node_modules/
+__pycache__/
+*.pyc
+.env
+.next/
+dist/
+build/
+.DS_Store
+.vscode/
+venv/
+*.log"

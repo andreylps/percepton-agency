@@ -1,0 +1,76 @@
+version: "3.8"
+
+services:
+  # --- FRONTEND (Portal Next.js) ---
+  portal:
+    build:
+      context: ./percepton-platform
+      dockerfile: Dockerfile
+    container_name: percepton_portal
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # IMPORTANTE: Troque SEU_IP_VPS pelo IP real quando for subir na VPS.
+      # Localmente pode deixar localhost se for testar na sua máquina.
+      - NEXT_PUBLIC_NEOSYS_URL=http://localhost:8501
+    networks:
+      - rag_net
+
+  # --- BACKEND (Python/API) ---
+  api:
+    # VERIFIQUE O NOME DA PASTA ABAIXO:
+    # Deve apontar para onde está o seu run_api.py e o Dockerfile do python
+    build: ./RAG_SYSRH
+    container_name: rag_sysrh-app-1
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+      - "8501:8501" # Streamlit
+    environment:
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=password
+    depends_on:
+      - neo4j
+    networks:
+      - rag_net
+
+  # --- BANCO DE DADOS (Neo4j) ---
+  neo4j:
+    image: neo4j:5.15.0
+    container_name: rag_sysrh-neo4j-1
+    restart: unless-stopped
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/password
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+    volumes:
+      - neo4j_data:/data
+    networks:
+      - rag_net
+
+  # --- PROXY (Nginx) ---
+  nginx:
+    image: nginx:alpine
+    container_name: rag_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - api
+      - portal
+    networks:
+      - rag_net
+
+volumes:
+  neo4j_data:
+
+networks:
+  rag_net:
+    driver: bridge
